@@ -148,16 +148,27 @@ function buildGeo(layout){
   else if (layout.stairs === 'right') geo.stairX = geo.bx1 - 34;
   else geo.stairX = 180;
 
-  var cands = [geo.bx0 + 20, geo.bx1 - 20 - DOOR_W];
-  cands.sort(function(a, b){ return Math.abs(b - geo.stairX) - Math.abs(a - geo.stairX); });
-  geo.door0 = cands[0];
-  geo.door1 = geo.door0 + DOOR_W;
-  for (var i = 0; i < cands.length; i++){
-    var d0 = cands[i], d1 = d0 + DOOR_W;
-    var hitsShaft = !(d1 < geo.shaft0 - 10 || d0 > geo.shaft1 + 10);
-    var hitsStairs = !(d1 < geo.stairX - 26 || d0 > geo.stairX + 26);
-    if (!hitsShaft && !hitsStairs){ geo.door0 = d0; geo.door1 = d1; break; }
+  var lo = geo.bx0 + 12, hi = geo.bx1 - 12;
+  var blocked = [[geo.shaft0 - 10, geo.shaft1 + 10], [geo.stairX - 28, geo.stairX + 28]];
+  blocked.sort(function(a, b){ return a[0] - b[0]; });
+  var segs = [], cur = lo, i;
+  for (i = 0; i < blocked.length; i++){
+    var b = blocked[i];
+    if (b[0] > cur) segs.push([cur, Math.min(b[0], hi)]);
+    if (b[1] > cur) cur = b[1];
   }
+  if (cur < hi) segs.push([cur, hi]);
+  var best = null;
+  for (i = 0; i < segs.length; i++){
+    if (segs[i][1] - segs[i][0] <= 0) continue;
+    if (!best || (segs[i][1] - segs[i][0]) > (best[1] - best[0])) best = segs[i];
+  }
+  if (!best) best = [lo, hi];
+  var room = best[1] - best[0];
+  var dw = Math.min(DOOR_W, Math.max(34, room - 8));
+  var startX = best[0] + (room - dw) / 2;
+  geo.door0 = Math.round(startX);
+  geo.door1 = Math.round(startX + dw);
 }
 
 function walkableMin(){ return geo.bx0 + 12; }
@@ -915,12 +926,13 @@ function drawShaft(carFeet){
 function drawDoor(){
   var fy = feetY(ROOF);
   var open = state.coinsGot >= state.coinsTotal;
+  var dw = geo.door1 - geo.door0;
   ctx.fillStyle = open ? 'rgba(46,224,138,.22)' : 'rgba(255,170,60,.18)';
-  ctx.fillRect(geo.door0 - 7, fy - 66, DOOR_W + 14, 66);
+  ctx.fillRect(geo.door0 - 7, fy - 66, dw + 14, 66);
   ctx.fillStyle = open ? '#1f9c62' : '#8a5a16';
-  ctx.fillRect(geo.door0, fy - 56, DOOR_W, 56);
+  ctx.fillRect(geo.door0, fy - 56, dw, 56);
   ctx.fillStyle = open ? '#2ee08a' : '#f2a33c';
-  ctx.fillRect(geo.door0 + 3, fy - 53, DOOR_W - 6, 50);
+  ctx.fillRect(geo.door0 + 3, fy - 53, dw - 6, 50);
 
   var cx = (geo.door0 + geo.door1) / 2;
   if (open){
