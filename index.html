@@ -152,7 +152,7 @@ function bindBtn(id, key){
 bindBtn('bL','left'); bindBtn('bR','right'); bindBtn('bU','up'); bindBtn('bD','down');
 
 /* ---------- state ---------- */
-var state = { mode:'play', level:1, money:0, run:0, flash:0, shake:0, time:0 };
+var state = { mode:'play', level:1, money:0, run:0, flash:0, shake:0, time:0, graceT:0 };
 var params = { cops:1, speed:74, climbTime:2.25 };
 var player = null;
 var cops = [];
@@ -171,15 +171,19 @@ function startLevel(n, keepMoney){
   state.level = n;
   params = levelParams(n);
   if (!keepMoney) state.money = 0;
-  player = { x:120, y:feetY(0), level:0, mode:'walk', from:0, to:0, prog:0, lock:0, face:1, liftArmed:true };
+  player = { x:120, y:feetY(0), level:0, mode:'walk', from:0, to:0, prog:0, lock:0, face:1, liftArmed:true, anim:0, moving:false, invuln:2.0 };
   cops = [];
   var guard = 0;
-  while (cops.length < params.cops && guard < 200){
+  while (cops.length < params.cops && guard < 400){
     guard++;
-    var lv = Math.floor(Math.random() * 3);
-    var x = 78 + Math.random() * 170;
-    if (lv === 0 && Math.abs(x - 120) < 95) continue;
-    cops.push({ x:x, y:feetY(lv), level:lv, mode:'walk', from:lv, to:lv, prog:0, face:-1 });
+    var lv = 1 + Math.floor(Math.random() * 2);
+    var x = 96 + Math.random() * 150;
+    var tooClose = false;
+    for (var ci = 0; ci < cops.length; ci++){
+      if (cops[ci].level === lv && Math.abs(cops[ci].x - x) < 52) tooClose = true;
+    }
+    if (tooClose) continue;
+    cops.push({ x:x, y:feetY(lv), level:lv, mode:'walk', from:lv, to:lv, prog:0, face:-1, anim:0, moving:false });
   }
   coins = [];
   var vals = [10,20,30,50];
@@ -190,6 +194,7 @@ function startLevel(n, keepMoney){
     }
   }
   state.mode = 'play';
+  state.graceT = 2.0;
   hideOverlay();
 }
 
@@ -206,6 +211,7 @@ function playerTargetLevel(){
 /* ---------- player ---------- */
 function updatePlayer(dt){
   var p = player;
+  p.moving = false;
   var ix = (input.right?1:0) - (input.left?1:0);
   var iy = (input.up?1:0) - (input.down?1:0);
   if (p.lock > 0) p.lock = Math.max(0, p.lock - dt);
@@ -213,7 +219,7 @@ function updatePlayer(dt){
   if (p.mode === 'lift'){
     p.prog += dt / LIFT_TIME;
     if (p.prog >= 1){
-      p.prog = 0; p.level = p.to; p.y = feetY(p.level); p.mode = 'walk'; p.lock = 0;
+      p.prog = 0; p.level = p.to; p.y = feetY(p.level); p.mode = 'walk'; p.lock = 0; p.invuln = 0.7;
     } else {
       p.y = lerp(feetY(p.from), feetY(p.to), p.prog);
     }
@@ -249,6 +255,8 @@ function updatePlayer(dt){
   /* walking */
   p.x = clamp(p.x + ix * WALK * dt, PW/2 + 8, W - PW/2 - 8);
   if (ix) p.face = ix > 0 ? 1 : -1;
+  p.moving = (ix !== 0);
+  if (p.moving) p.anim += dt * 11;
 
   var inStairs = Math.abs(p.x - STAIR_X) <= STAIR_HALF + 3;
   var inShaft = (p.x >= SHAFT0 + 3 && p.x <= SHAFT1 - 3);
@@ -287,6 +295,8 @@ function updateCops(dt){
   var target = playerTargetLevel();
   for (var i=0;i<cops.length;i++){
     var c = cops[i];
+    c.moving = false;
+    if (state.graceT > 0) continue;
     if (c.mode === 'stairs'){
       c.prog += dt / params.climbTime;
       if (c.prog >= 1){
@@ -301,6 +311,8 @@ function updateCops(dt){
       if (Math.abs(toStair) > 3){
         c.x += (toStair > 0 ? 1 : -1) * params.speed * dt;
         c.face = toStair > 0 ? 1 : -1;
+        c.moving = true;
+        c.anim += dt * 10;
       } else {
         var dir = target > c.level ? 1 : -1;
         c.mode = 'stairs'; c.from = c.level; c.to = c.level + dir; c.prog = 0; c.x = STAIR_X;
@@ -310,6 +322,8 @@ function updateCops(dt){
       if (Math.abs(d) > 2){
         c.x += (d > 0 ? 1 : -1) * params.speed * dt;
         c.face = d > 0 ? 1 : -1;
+        c.moving = true;
+        c.anim += dt * 10;
       }
     }
     c.x = clamp(c.x, 18, SHAFT0 - 14);
@@ -318,6 +332,7 @@ function updateCops(dt){
 
 function checkCatch(){
   if (player.mode === 'lift') return;
+  if (state.graceT > 0 || player.invuln > 0) return;
   for (var i=0;i<cops.length;i++){
     var c = cops[i];
     if (Math.abs(c.x - player.x) < CATCH_DX && Math.abs(c.y - player.y) < CATCH_DY){
@@ -346,11 +361,16 @@ function checkWin(){
   }
 }
 
+var overToken = 0;
 function gameOver(){
   state.mode = 'dead';
   state.shake = 0.4;
+  player.moving = false;
   best = Math.max(best, state.money);
-  showOverlay('dead');
+  var token = ++overToken;
+  setTimeout(function(){
+    if (token === overToken && state.mode === 'dead') showOverlay('dead');
+  }, 700);
 }
 
 function winLevel(){
@@ -533,30 +553,153 @@ function drawCoins(){
   }
 }
 
-function drawBody(x, feet, color, dark, cap, face){
-  var top = feet - PH;
-  ctx.fillStyle = 'rgba(0,0,0,.35)';
+function rr(x, y, w, h, r){
   ctx.beginPath();
-  ctx.ellipse(x, feet + 1, PW/2 + 2, 4, 0, 0, 6.2832);
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawShadow(w){
+  ctx.fillStyle = 'rgba(0,0,0,.38)';
+  ctx.beginPath();
+  ctx.ellipse(0, 1, w, 4.2, 0, 0, 6.2832);
   ctx.fill();
-  ctx.fillStyle = color;
-  ctx.fillRect(x - PW/2, top, PW, PH);
-  ctx.fillStyle = dark;
-  ctx.fillRect(x - PW/2, top + PH - 7, PW, 7);
-  ctx.fillStyle = cap;
-  ctx.fillRect(x - PW/2, top, PW, 7);
-  ctx.fillStyle = '#0b0e15';
-  var ex = x + (face > 0 ? 3 : -5);
-  ctx.fillRect(ex, top + 11, 4, 4);
+}
+
+function drawCaughtMark(x, feet){
+  var y = feet - 74;
+  ctx.fillStyle = '#ff4d5e';
+  ctx.beginPath();
+  ctx.arc(x, y, 9.5, 0, 6.2832);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(x - 1.7, y - 5.4, 3.4, 6.6);
+  ctx.fillRect(x - 1.7, y + 2.6, 3.4, 3.2);
+}
+
+function drawThief(x, feet, face, anim, moving, invuln, caught){
+  ctx.save();
+  ctx.translate(x, feet);
+  ctx.scale(1.2, 1.2);
+  drawShadow(12);
+  var swing = moving ? Math.sin(anim) : 0;
+  var bob = moving ? Math.abs(Math.cos(anim)) * 1.3 : 0;
+  ctx.rotate(swing * 0.05);
+
+  /* legs */
+  ctx.strokeStyle = '#20222b';
+  ctx.lineWidth = 5.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-2, -15); ctx.lineTo(-2 + swing * 7, -1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(3, -15); ctx.lineTo(3 - swing * 7, -1); ctx.stroke();
+
+  /* money bag on the back */
+  var bx = -face * 10;
+  ctx.fillStyle = '#c99b3f';
+  ctx.beginPath(); ctx.arc(bx, -22 - bob, 6.2, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = '#8f6a22';
+  ctx.fillRect(bx - 2.6, -29.5 - bob, 5.2, 3.6);
+
+  /* striped torso */
+  rr(-8, -33 - bob, 16, 19, 5);
+  ctx.fillStyle = '#eef1f6';
+  ctx.fill();
+  ctx.save();
+  rr(-8, -33 - bob, 16, 19, 5);
+  ctx.clip();
+  ctx.fillStyle = '#1b1d25';
+  for (var i = 0; i < 4; i++) ctx.fillRect(-9, -32.5 - bob + i * 5, 18, 2.9);
+  ctx.restore();
+
+  /* arms */
+  ctx.strokeStyle = '#eef1f6';
+  ctx.lineWidth = 4.4;
+  ctx.beginPath(); ctx.moveTo(-6, -30 - bob); ctx.lineTo(-9 - swing * 3.4, -20 - bob); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(6, -30 - bob); ctx.lineTo(9 + swing * 3.4, -20 - bob); ctx.stroke();
+
+  /* head + mask */
+  ctx.fillStyle = '#f0c39a';
+  ctx.beginPath(); ctx.arc(0, -41 - bob, 8.4, 0, 6.2832); ctx.fill();
+  ctx.save();
+  ctx.beginPath(); ctx.arc(0, -41 - bob, 8.4, 0, 6.2832); ctx.clip();
+  ctx.fillStyle = '#15171e';
+  ctx.fillRect(-9, -44.4 - bob, 18, 6.6);
+  ctx.fillStyle = '#f7fbff';
+  ctx.fillRect(face > 0 ? 1.2 : -5.6, -42.6 - bob, 4.4, 2.5);
+  ctx.restore();
+
+  if (invuln > 0){
+    ctx.strokeStyle = 'rgba(120,220,255,' + (0.28 + 0.22 * Math.sin(state.time * 14)).toFixed(2) + ')';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, -30, 19, 0, 6.2832); ctx.stroke();
+  }
+  ctx.restore();
+
+  if (caught) drawCaughtMark(x, feet);
+}
+
+function drawCop(x, feet, face, anim, moving){
+  ctx.save();
+  ctx.translate(x, feet);
+  ctx.scale(1.2, 1.2);
+  drawShadow(12);
+  var swing = moving ? Math.sin(anim) : 0;
+  var bob = moving ? Math.abs(Math.cos(anim)) * 1.3 : 0;
+  ctx.rotate(swing * 0.045);
+
+  /* legs */
+  ctx.strokeStyle = '#1b2a4a';
+  ctx.lineWidth = 5.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-2.5, -14); ctx.lineTo(-2.5 + swing * 7, -1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(3, -14); ctx.lineTo(3 - swing * 7, -1); ctx.stroke();
+
+  /* body */
+  rr(-9, -33 - bob, 18, 20, 5);
+  ctx.fillStyle = '#3b7bf6';
+  ctx.fill();
+  ctx.fillStyle = '#2456b8';
+  ctx.fillRect(-9, -27.5 - bob, 18, 4.2);
+
+  /* badge */
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath(); ctx.arc(face > 0 ? 3.2 : -3.2, -23.5 - bob, 2.7, 0, 6.2832); ctx.fill();
+
+  /* arms */
+  ctx.strokeStyle = '#3b7bf6';
+  ctx.lineWidth = 4.4;
+  ctx.beginPath(); ctx.moveTo(-7, -30 - bob); ctx.lineTo(-10 - swing * 3.4, -20 - bob); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(7, -30 - bob); ctx.lineTo(10 + swing * 3.4, -20 - bob); ctx.stroke();
+
+  /* head + cap */
+  ctx.fillStyle = '#e8b78d';
+  ctx.beginPath(); ctx.arc(0, -41 - bob, 8.2, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = '#1f3a6e';
+  ctx.beginPath();
+  ctx.arc(0, -43.5 - bob, 8.5, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(face > 0 ? 0 : -10, -44.5 - bob, 10, 3);
+  ctx.fillStyle = '#15171e';
+  ctx.fillRect(face > 0 ? 2 : -4.6, -40.5 - bob, 2.8, 2.8);
+  ctx.restore();
 }
 
 function drawActors(){
   for (var i=0;i<cops.length;i++){
     var c = cops[i];
-    drawBody(c.x, c.y, '#3b7bf6', '#1f4ba6', '#a8c8ff', c.face);
+    drawCop(c.x, c.y, c.face, c.anim || 0, c.moving);
   }
   var p = player;
-  drawBody(p.x, p.y, '#ff8a2b', '#a8480a', '#ffd0a0', p.face);
+  drawThief(p.x, p.y, p.face, p.anim || 0, p.moving, Math.max(p.invuln || 0, state.graceT), state.mode === 'dead');
 }
 
 function draw(){
@@ -611,6 +754,8 @@ function frame(ts){
   state.frameMs = state.frameMs ? state.frameMs * 0.9 + raw * 1000 * 0.1 : raw * 1000;
 
   state.time += dt;
+  if (state.graceT > 0) state.graceT = Math.max(0, state.graceT - dt);
+  if (player && player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
   if (state.flash > 0) state.flash = Math.max(0, state.flash - dt);
   if (state.shake > 0) state.shake = Math.max(0, state.shake - dt);
 
