@@ -32,11 +32,27 @@ body{display:flex;flex-direction:column}
 #ovMoney{color:#ffd166;font-size:38px;font-weight:900;margin:8px 0 4px;letter-spacing:1px}
 #ovSub{color:#8e9bb5;font-size:13px;font-weight:700;margin-bottom:18px;min-height:14px}
 #ovBtn{width:84px;height:84px;border-radius:50%;border:0;background:#2ee08a;color:#06231a;font-size:32px;font-weight:900;box-shadow:0 4px 0 #148a52;padding:0}
+.pill.money{position:relative;padding-bottom:9px;min-width:86px}
+.bar{position:absolute;left:11px;right:11px;bottom:4px;height:3px;background:#0d1420;border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;width:0%;background:#ffd166;border-radius:2px}
+#up{position:absolute;left:0;top:0;right:0;bottom:0;display:none;align-items:center;justify-content:center;background:rgba(5,8,14,.92)}
+#up.show{display:flex}
+#upCard{width:88%;max-width:340px;background:#111826;border:1px solid #263149;border-radius:24px;padding:16px 18px;box-shadow:0 14px 44px rgba(0,0,0,.6)}
+#upHead{display:flex;align-items:center;justify-content:center;gap:8px;color:#ffd166;font-weight:900;font-size:24px;margin:2px 0 12px}
+.upRow{display:flex;align-items:center;gap:12px;margin:10px 0}
+.upIcon{width:34px;height:34px;flex:0 0 34px}
+.upIcon svg{width:34px;height:34px;display:block}
+.upPips{display:flex;gap:6px;flex:1}
+.upPips i{width:12px;height:12px;border-radius:50%;background:#26314a;display:block}
+.upPips i.on{background:#2ee08a}
+.upBuy{min-width:70px;height:42px;border-radius:12px;border:0;background:#2ee08a;color:#06231a;font-weight:900;font-size:16px;box-shadow:0 3px 0 #148a52;padding:0 8px}
+.upBuy[disabled]{background:#26314a;color:#5d6b8a;box-shadow:0 3px 0 #16203a}
+#upNext{width:100%;height:54px;border-radius:14px;border:0;background:#3b7bf6;color:#fff;font-size:22px;font-weight:900;margin-top:10px;box-shadow:0 4px 0 #1d4aa8}
 </style>
 </head>
 <body>
 <div id="hud">
-  <div class="pill"><svg width="15" height="15" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6.2" fill="#ffd166"/><circle cx="7" cy="7" r="3" fill="#eaa62b"/></svg><span id="hMoney">0</span></div>
+  <div class="pill money"><svg width="15" height="15" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6.2" fill="#ffd166"/><circle cx="7" cy="7" r="3" fill="#eaa62b"/></svg><span id="hMoney">0/40</span><div class="bar"><i id="hBar"></i></div></div>
   <div class="pill"><svg width="15" height="15" viewBox="0 0 14 14"><path d="M7 1.5 L12.5 9.5 H1.5 Z" fill="#7fb2ff"/></svg><span id="hFloor">1</span></div>
   <div class="pill"><svg width="15" height="15" viewBox="0 0 14 14"><rect x="2" y="2" width="10" height="10" rx="2.5" fill="#b98bff"/></svg><span id="hLevel">1</span></div>
 </div>
@@ -49,6 +65,25 @@ body{display:flex;flex-direction:column}
     <button id="ovBtn">&#8635;</button>
   </div></div>
 </div>
+<div id="up"><div id="upCard">
+  <div id="upHead"><svg width="22" height="22" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6.2" fill="#ffd166"/><circle cx="7" cy="7" r="3" fill="#eaa62b"/></svg><span id="upMoney">0</span></div>
+  <div class="upRow" id="row-speed">
+    <div class="upIcon"><svg viewBox="0 0 24 24"><path d="M13 2 L4 14 h6 l-1 8 9-12 h-6 z" fill="#ffd166"/></svg></div>
+    <div class="upPips"><i></i><i></i><i></i></div>
+    <button class="upBuy" data-k="speed">50</button>
+  </div>
+  <div class="upRow" id="row-bag">
+    <div class="upIcon"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.6 13H6.6z" fill="#ffd166"/><path d="M9 8a3 3 0 0 1 6 0" stroke="#ffd166" stroke-width="2" fill="none"/></svg></div>
+    <div class="upPips"><i></i><i></i><i></i></div>
+    <button class="upBuy" data-k="bag">50</button>
+  </div>
+  <div class="upRow" id="row-lift">
+    <div class="upIcon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="#ffd166" stroke-width="2"/><path d="M12 7l4.5 5.5h-9z" fill="#ffd166"/></svg></div>
+    <div class="upPips"><i></i><i></i><i></i></div>
+    <button class="upBuy" data-k="lift">50</button>
+  </div>
+  <button id="upNext">&#9654;</button>
+</div></div>
 <div id="pad">
   <div class="cluster">
     <button class="btn" id="bL" aria-label="left">&#9664;</button>
@@ -152,7 +187,13 @@ function bindBtn(id, key){
 bindBtn('bL','left'); bindBtn('bR','right'); bindBtn('bU','up'); bindBtn('bD','down');
 
 /* ---------- state ---------- */
-var state = { mode:'play', level:1, money:0, run:0, flash:0, shake:0, time:0, graceT:0 };
+var state = { mode:'play', level:1, money:0, run:0, flash:0, shake:0, time:0, graceT:0, doorCool:0, doorMsg:0,
+              up:{ speed:0, bag:0, lift:0 } };
+var UP_PRICES = [50, 120, 250];
+function doorTarget(lv){ return 40 + 25 * (lv - 1); }
+function walkSpeed(){ return 175 * (1 + 0.08 * state.up.speed); }
+function coinMul(){ return 1 + 0.25 * state.up.bag; }
+function liftTime(){ return 1.7 * (1 - 0.12 * state.up.lift); }
 var params = { cops:1, speed:74, climbTime:2.25 };
 var player = null;
 var cops = [];
@@ -186,8 +227,8 @@ function startLevel(n, keepMoney){
     cops.push({ x:x, y:feetY(lv), level:lv, mode:'walk', from:lv, to:lv, prog:0, face:-1, anim:0, moving:false });
   }
   coins = [];
-  var vals = [10,20,30,50];
-  var xs = [[95,180,250],[100,175,245],[105,180,250],[228,266]];
+  var vals = [10,15,20,40];
+  var xs = [[66,92,205,245,284],[78,126,178,228,276],[74,124,176,226,274],[232,268]];
   for (var i=0;i<LEVELS;i++){
     for (var j=0;j<xs[i].length;j++){
       coins.push({ x:xs[i][j], level:i, value:vals[i], taken:false, ph:Math.random()*6.283 });
@@ -195,10 +236,13 @@ function startLevel(n, keepMoney){
   }
   state.mode = 'play';
   state.graceT = 2.0;
+  state.doorCool = 0;
+  state.doorMsg = 0;
   hideOverlay();
 }
 
 function restart(){
+  state.up = { speed:0, bag:0, lift:0 };
   startLevel(1, false);
 }
 
@@ -217,7 +261,7 @@ function updatePlayer(dt){
   if (p.lock > 0) p.lock = Math.max(0, p.lock - dt);
 
   if (p.mode === 'lift'){
-    p.prog += dt / LIFT_TIME;
+    p.prog += dt / liftTime();
     if (p.prog >= 1){
       p.prog = 0; p.level = p.to; p.y = feetY(p.level); p.mode = 'walk'; p.lock = 0; p.invuln = 0.7;
     } else {
@@ -253,7 +297,7 @@ function updatePlayer(dt){
   }
 
   /* walking */
-  p.x = clamp(p.x + ix * WALK * dt, PW/2 + 8, W - PW/2 - 8);
+  p.x = clamp(p.x + ix * walkSpeed() * dt, PW/2 + 8, W - PW/2 - 8);
   if (ix) p.face = ix > 0 ? 1 : -1;
   p.moving = (ix !== 0);
   if (p.moving) p.anim += dt * 11;
@@ -349,15 +393,23 @@ function updateCoins(){
     if (co.taken) continue;
     if (Math.abs(co.x - player.x) < 24 && Math.abs((feetY(co.level) - 42) - cy) < 40){
       co.taken = true;
-      state.money += co.value;
+      state.money += Math.round(co.value * coinMul());
       state.flash = 0.12;
     }
   }
 }
 
 function checkWin(){
-  if (player.mode === 'walk' && player.level === ROOF && player.x > DOOR0 && player.x < DOOR1){
+  if (player.mode !== 'walk' || player.level !== ROOF) return;
+  if (player.x <= DOOR0 || player.x >= DOOR1) return;
+  if (state.money >= doorTarget(state.level)){
     winLevel();
+  } else if (state.doorCool <= 0){
+    state.doorCool = 1.8;
+    state.doorMsg = doorTarget(state.level) - state.money;
+    state.shake = 0.25;
+    var mid = (DOOR0 + DOOR1) / 2;
+    player.x = player.x < mid ? DOOR0 - 18 : DOOR1 + 18;
   }
 }
 
@@ -376,7 +428,7 @@ function gameOver(){
 function winLevel(){
   state.mode = 'won';
   best = Math.max(best, state.money);
-  showOverlay('won');
+  showUpgrades();
 }
 
 /* ---------- overlay ---------- */
@@ -406,7 +458,64 @@ function showOverlay(kind){
   ovSub.textContent = '';
   ov.classList.add('show');
 }
-function hideOverlay(){ ov.classList.remove('show'); }
+function hideOverlay(){ ov.classList.remove('show'); upEl.classList.remove('show'); }
+
+var upEl = document.getElementById('up');
+var upMoney = document.getElementById('upMoney');
+var UP_KEYS = ['speed','bag','lift'];
+
+function renderUpgrades(){
+  upMoney.textContent = String(state.money);
+  for (var i = 0; i < UP_KEYS.length; i++){
+    var k = UP_KEYS[i];
+    var lvl = state.up[k];
+    var pips = document.querySelectorAll('#row-' + k + ' .upPips i');
+    for (var j = 0; j < pips.length; j++) pips[j].className = j < lvl ? 'on' : '';
+    var btn = document.querySelector('#row-' + k + ' .upBuy');
+    if (lvl >= 3){
+      btn.textContent = '\u2713';
+      btn.disabled = true;
+    } else {
+      var price = UP_PRICES[lvl];
+      btn.textContent = String(price);
+      btn.disabled = state.money < price;
+    }
+  }
+}
+
+function showUpgrades(){
+  renderUpgrades();
+  upEl.classList.add('show');
+}
+
+function hideUpgrades(){ upEl.classList.remove('show'); }
+
+function buyUpgrade(k){
+  var lvl = state.up[k];
+  if (lvl >= 3) return;
+  var price = UP_PRICES[lvl];
+  if (state.money < price) return;
+  state.money -= price;
+  state.up[k] = lvl + 1;
+  renderUpgrades();
+  drawHud();
+}
+
+var buyButtons = document.querySelectorAll('.upBuy');
+for (var bi = 0; bi < buyButtons.length; bi++){
+  (function(btn){
+    btn.addEventListener('click', function(e){
+      e.preventDefault();
+      buyUpgrade(btn.getAttribute('data-k'));
+    });
+  })(buyButtons[bi]);
+}
+
+document.getElementById('upNext').addEventListener('click', function(e){
+  e.preventDefault();
+  hideUpgrades();
+  startLevel(state.level + 1, true);
+});
 
 ovBtn.addEventListener('click', function(e){
   e.preventDefault();
@@ -516,27 +625,71 @@ function drawShaft(carFeet){
   }
 }
 
-var doorGrad = null;
+var doorGradOpen = null, doorGradLocked = null;
 function drawDoor(){
   var fy = feetY(ROOF);
-  if (!doorGrad){
-    doorGrad = ctx.createLinearGradient(0, fy - 70, 0, fy);
-    doorGrad.addColorStop(0, 'rgba(46,224,138,.30)');
-    doorGrad.addColorStop(1, 'rgba(46,224,138,.06)');
+  var isOpen = state.money >= doorTarget(state.level);
+  if (!doorGradOpen){
+    doorGradOpen = ctx.createLinearGradient(0, fy - 70, 0, fy);
+    doorGradOpen.addColorStop(0, 'rgba(46,224,138,.30)');
+    doorGradOpen.addColorStop(1, 'rgba(46,224,138,.06)');
+    doorGradLocked = ctx.createLinearGradient(0, fy - 70, 0, fy);
+    doorGradLocked.addColorStop(0, 'rgba(255,170,60,.26)');
+    doorGradLocked.addColorStop(1, 'rgba(255,170,60,.05)');
   }
-  ctx.fillStyle = doorGrad;
+  ctx.fillStyle = isOpen ? doorGradOpen : doorGradLocked;
   ctx.fillRect(DOOR0 - 8, fy - 78, (DOOR1 - DOOR0) + 16, 78);
-  ctx.fillStyle = '#1f9c62';
+
+  ctx.fillStyle = isOpen ? '#1f9c62' : '#8a5a16';
   ctx.fillRect(DOOR0, fy - 62, DOOR1 - DOOR0, 62);
-  ctx.fillStyle = '#2ee08a';
+  ctx.fillStyle = isOpen ? '#2ee08a' : '#f2a33c';
   ctx.fillRect(DOOR0 + 3, fy - 59, (DOOR1 - DOOR0) - 6, 56);
-  ctx.fillStyle = '#0b3a25';
-  ctx.beginPath();
-  ctx.moveTo((DOOR0+DOOR1)/2, fy - 46);
-  ctx.lineTo((DOOR0+DOOR1)/2 - 11, fy - 27);
-  ctx.lineTo((DOOR0+DOOR1)/2 + 11, fy - 27);
-  ctx.closePath(); ctx.fill();
-  ctx.fillRect((DOOR0+DOOR1)/2 - 4, fy - 28, 8, 12);
+
+  var cx = (DOOR0 + DOOR1) / 2;
+  if (isOpen){
+    ctx.fillStyle = '#0b3a25';
+    ctx.beginPath();
+    ctx.moveTo(cx, fy - 46);
+    ctx.lineTo(cx - 11, fy - 27);
+    ctx.lineTo(cx + 11, fy - 27);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(cx - 4, fy - 28, 8, 12);
+  } else {
+    /* padlock */
+    ctx.strokeStyle = '#3a2508';
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.arc(cx, fy - 42, 7, Math.PI, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#3a2508';
+    ctx.fillRect(cx - 10, fy - 42, 20, 15);
+    ctx.fillStyle = '#f2a33c';
+    ctx.fillRect(cx - 2, fy - 37, 4, 6);
+  }
+
+  /* "you are short N" bubble */
+  if (state.doorCool > 0 && state.doorMsg > 0){
+    var txt = '-' + state.doorMsg;
+    ctx.font = 'bold 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+    var tw = ctx.measureText(txt).width;
+    var bw = tw + 20, bh = 24, by = fy - 96;
+    ctx.fillStyle = 'rgba(255,93,108,.95)';
+    rr(cx - bw / 2, by, bw, bh, 8);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx - 6, by + bh);
+    ctx.lineTo(cx + 6, by + bh);
+    ctx.lineTo(cx, by + bh + 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(txt, cx, by + bh / 2 + 0.5);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+  }
 }
 
 function drawCoins(){
@@ -734,8 +887,12 @@ var hMoney = document.getElementById('hMoney');
 var hFloor = document.getElementById('hFloor');
 var hLevel = document.getElementById('hLevel');
 
+var hBar = document.getElementById('hBar');
 function drawHud(){
-  hMoney.textContent = String(state.money);
+  var need = doorTarget(state.level);
+  hMoney.textContent = state.money + '/' + need;
+  hBar.style.width = Math.min(100, Math.round(state.money / need * 100)) + '%';
+  hBar.style.background = state.money >= need ? '#2ee08a' : '#ffd166';
   var f = (player.mode === 'walk') ? player.level : player.to;
   hFloor.textContent = String(f + 1);
   hLevel.textContent = String(state.level);
@@ -755,6 +912,7 @@ function frame(ts){
 
   state.time += dt;
   if (state.graceT > 0) state.graceT = Math.max(0, state.graceT - dt);
+  if (state.doorCool > 0) state.doorCool = Math.max(0, state.doorCool - dt);
   if (player && player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
   if (state.flash > 0) state.flash = Math.max(0, state.flash - dt);
   if (state.shake > 0) state.shake = Math.max(0, state.shake - dt);
